@@ -1,0 +1,139 @@
+(function($) {
+	$(document).ready(function() {
+		$('.nav-toggle').click(function(_event) {
+			$('.nav-container').toggle();
+			$(this).parents('.header').toggleClass('open');
+		});
+
+		$('.collapse-toggle').click(function(_event) {
+			$(this).siblings('.hidden').slideToggle();
+			$(this).parents('.collapse-block').toggleClass('open');
+		});
+
+		setTimeout(function() {
+			$('.owl-carousel--main-page').owlCarousel({
+				autoHeight: true,
+				items: 1,
+				loop: true,
+				mouseDrag: true,
+				nav: true,
+				navText: '',
+				smartSpeed: 450,
+				touchDrag: true
+			});
+
+			$('.owl-carousel--reviews').each(function() {
+				var $reviews_ = $(this),
+					$wrapper_ = $reviews_.parents('.service-item').filter(':first'),
+					$sliderCount_ = $wrapper_.find('.slider-count'),
+					$navContainer_ = $wrapper_.find('.owl-nav');
+
+				$reviews_.on('initialized.owl.carousel changed.owl.carousel', function(_event) {
+					if (!_event.namespace) {
+						return;
+					}
+					var carousel = _event.relatedTarget;
+					$sliderCount_.html(carousel.relative(carousel.current()) + 1 + '/' + '<span>' + carousel.items().length + '</span>');
+				}).owlCarousel({
+					autoHeight: true,
+					dots: false,
+					items: 1,
+					loop: true,
+					mouseDrag: true,
+					nav: true,
+					navContainer: $navContainer_,
+					navText: '',
+					smartSpeed: 450,
+					touchDrag: true
+				});
+			});
+		}, 250);
+
+		$('.input-block input').on('focus', function() {
+			$(this).removeClass('empty_field');
+		});
+
+		$('[data-fancybox]').fancybox({
+			afterLoad: function(_instance) {
+				switch (_instance.current.src) {
+					case '#order-service':
+						_instance.current.$content.find('[name="form[service]"]').val(_instance.current.opts.$orig.data('service'));
+						break;
+				}
+			}
+		});
+
+		$('body').on('submit', 'form.js-form', function() {
+			var $FORM_ = $(this),
+				$INPUT_submit = $FORM_.find('input[type="submit"]');
+			if ($INPUT_submit.hasClass('processing')) {
+				return false;
+			}
+			var INPUT_submit__value = $INPUT_submit.val();
+
+			$FORM_.find('.empty_field').removeClass('empty_field');
+
+			$INPUT_submit.addClass('processing');
+			$INPUT_submit.val('Отправка...');
+
+			$FORM_.ajaxSubmit({
+				method: 'POST',
+				async: true,
+				cache: false,
+				dataType: 'json',
+				beforeSend: function(_XHR) {
+					var cookie_csrfToken = document.cookie.match(/CSRF-token=(.+?)(;\s|$)/);
+					if (cookie_csrfToken != null) {
+						_XHR.setRequestHeader('X-CSRF-TOKEN', decodeURIComponent(cookie_csrfToken[1]));
+					}
+				},
+				error: function(_XHR, _status, _error) {
+				},
+				success: function(_response, _status, _XHR) {
+					if ('location' in _response) {
+						$INPUT_submit = {};
+
+						window.location.href = _response['location'];
+					} else {
+						if ('status' in _response) {
+							switch (_response['status']) {
+								case 'success':
+									$FORM_[0].reset();
+									break;
+							}
+						}
+
+						if ('errors' in _response) {
+							for (var _key in _response['errors']) {
+								var $INPUT_ = $FORM_.find('[name="form[' + _key + ']"]');
+								if ($INPUT_.length) {
+									$INPUT_.addClass('empty_field');
+
+									if (_response['errors'][_key].length) {
+										var $hint_ = $INPUT_.siblings('.error-text');
+										if ($hint_.length) {
+											$hint_.html(_response['errors'][_key]);
+										}
+									}
+								}
+							}
+						}
+
+						if ('window' in _response) {
+							$.fancybox.close(true);
+							$.fancybox.open(_response['window']);
+						}
+					}
+				},
+				complete: function(_XHR, _status) {
+					if ($INPUT_submit.length) {
+						$INPUT_submit.removeClass('processing');
+						$INPUT_submit.val(INPUT_submit__value);
+					}
+				}
+			});
+
+			return false;
+		});
+	});
+})(jQuery);

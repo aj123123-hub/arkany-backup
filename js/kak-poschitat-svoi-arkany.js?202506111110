@@ -1,0 +1,149 @@
+(function($) {
+	$(document).ready(function() {
+		$('#birthday').mask('99.99.9999 г.'), {
+			placeholder: '__.__.____ г.'
+		};
+
+		$('body').on('click', '#calc-arcan', function(_event) {
+			_event.preventDefault();
+
+			var $element_ = $(this),
+				$INPUT_ = $element_.siblings('#birthday'),
+				$annotation_ = $element_.siblings('p').find('> .red'),
+				$arcans = $('.calc-arcan .arcans'),
+				isError_ = false,
+				birthday_data = {
+					'day': {
+						'value': 0,
+						'digits': Array()
+					},
+					'month': {
+						'value': 0,
+						'digits': Array()
+					},
+					'year': {
+						'value': 0,
+						'digits': Array()
+					}
+				};
+
+			$arcans.empty();
+
+			if (!$element_.hasClass('clear')) {
+				var birthday_ = $INPUT_.val().substring(0, 10);
+
+				birthday_ = birthday_.match(/^(\d{2})\D(\d{2})\D(\d{4})$/);
+				if (birthday_ !== null) {
+					var birthday_date = new Date(birthday_[3] + '-' + birthday_[2] + '-' + birthday_[1] + 'T00:00:00');
+					if (birthday_date instanceof Date && !isNaN(birthday_date)) {
+						birthday_data['day']['value'] = parseInt(birthday_[1], 10);
+						birthday_data['day']['digits'] = birthday_[1].match(/(.)/g);
+						birthday_data['month']['value'] = parseInt(birthday_[2], 10);
+						birthday_data['month']['digits'] = birthday_[2].match(/(.)/g);
+						birthday_data['year']['value'] = parseInt(birthday_[3], 10);
+						birthday_data['year']['digits'] = birthday_[3].match(/(.)/g);
+					} else {
+						isError_ = true;
+					}
+				} else {
+					isError_ = true;
+				}
+
+				if (!isError_) {
+					$INPUT_.removeClass('error');
+					$annotation_.html('Пример: 19.02.1980 г.');
+
+					function calcArcanId(_key, _settings, _value) {
+						var settingsDefault_ = {
+							'22 to 0': true,
+							'just sum': false,
+							'manual value': (typeof(_value) !== 'undefined')
+						};
+						if (typeof(_settings) === 'undefined') {
+							var _settings = {};
+						} else if (typeof(_settings) !== 'object') {
+							_settings = {};
+						}
+						_settings = Object.assign(settingsDefault_, _settings);
+						_settings['22 to 0'] = (_settings['just sum'] ? false : _settings['22 to 0']);
+
+						var value_ = (_settings['manual value'] ? parseInt(_value, 10) : birthday_data[_key]['value']);
+						if (value_ === 22 && _settings['22 to 0']) {
+							return 0;
+						}
+
+						var digits_ = [];
+						if (_settings['manual value']) {
+							digits_ = value_.toString().match(/(.)/g);
+						} else if (_key === 'year' && value_ >= 2000) {
+							digits_ = value_.toString().match(/(..)/g);
+						} else {
+							digits_ = birthday_data[_key]['digits'];
+						}
+
+						result_ = value_;
+						var isInitial = true;
+						while (result_ > 22 || _settings['just sum']) {
+							if (!isInitial) {
+								digits_ = result_.toString().match(/(.)/g);
+							}
+
+							result_ = 0;
+							for (var _index in digits_) {
+								if (!_settings['manual value'] && _key === 'year' && value_ >= 2000) {
+									result_ += parseInt((digits_[_index] === '00' ? '22' : digits_[_index]), 10);
+								} else {
+									result_ += parseInt(digits_[_index], 10);
+								}
+							}
+
+							if (_settings['just sum']) {
+								return result_;
+							}
+							if (result_ === 22 && _settings['22 to 0']) {
+								return 0;
+							}
+
+							isInitial = false;
+						}
+
+						return result_;
+					}
+
+					var arcanId = calcArcanId('day');
+					var $arcanItem = $('.article-styled > .arcans > [data-id="' + arcanId + '"]').clone();
+					$arcans.append($arcanItem);
+
+					arcanId = calcArcanId('month');
+					$arcanItem = $('.article-styled > .arcans > [data-id="' + arcanId + '"]').clone();
+					$arcans.append($arcanItem);
+
+					arcanId = calcArcanId('year');
+					$arcanItem = $('.article-styled > .arcans > [data-id="' + arcanId + '"]').clone();
+					$arcans.append($arcanItem);
+
+					arcanId = calcArcanId(null, null, (birthday_data['day']['value'] + birthday_data['month']['value'] + calcArcanId('year', {
+						'just sum': true
+					})));
+					$arcanItem = $('.article-styled > .arcans > [data-id="' + arcanId + '"]').clone();
+					$arcans.append($arcanItem);
+
+					$element_.html('Очистить');
+					$('.calc-arcan').show();
+				} else {
+					$INPUT_.addClass('error');
+					$annotation_.html('Указана неверная дата. Пример: 19.02.1980 г.');
+
+					$('.calc-arcan').hide();
+				}
+			} else {
+				$element_.html('Посчитать');
+				$('.calc-arcan').hide();
+				$INPUT_.val('');
+			}
+			if (!isError_) {
+				$element_.toggleClass('clear');
+			}
+		});
+	});
+})(jQuery);
